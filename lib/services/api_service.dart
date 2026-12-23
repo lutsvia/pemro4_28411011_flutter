@@ -3,6 +3,9 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'package:flutter/foundation.dart';
+
+import '../models/kategori.dart';
 import '../models/transaksi.dart';
 import '../models/user_model.dart';
 import 'api_config.dart';
@@ -19,6 +22,9 @@ class ApiException implements Exception {
 /// Semua pemanggilan ke backend Node.js ada di sini.
 /// Layar-layar cukup memanggil method ini dan menangkap [ApiException].
 class ApiService {
+  /// Naik setiap transaksi berubah, supaya Beranda & daftar ikut memuat ulang.
+  static final perubahan = ValueNotifier<int>(0);
+
   static const _batasWaktu = Duration(seconds: 15);
 
   /// Mengirim request, mengembalikan isi JSON (Map) dari backend.
@@ -138,5 +144,38 @@ class ApiService {
     return daftar
         .map((e) => Transaksi.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<List<Kategori>> getKategoriList() async {
+    final json = await _kirim('GET', '/api/kategori');
+    return (json['data'] as List<dynamic>)
+        .map((e) => Kategori.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// id null -> tambah baru, selain itu -> ubah.
+  Future<void> simpanTransaksi({
+    String? id,
+    required int kategoriId,
+    required String keterangan,
+    required int nominal,
+    required DateTime tanggal,
+  }) async {
+    await _kirim(
+      id == null ? 'POST' : 'PUT',
+      id == null ? '/api/transaksi' : '/api/transaksi/$id',
+      body: {
+        'kategori_id': kategoriId,
+        'keterangan': keterangan,
+        'nominal': nominal,
+        'tanggal': tanggal.toIso8601String().substring(0, 10),
+      },
+    );
+    perubahan.value++;
+  }
+
+  Future<void> hapusTransaksi(String id) async {
+    await _kirim('DELETE', '/api/transaksi/$id');
+    perubahan.value++;
   }
 }

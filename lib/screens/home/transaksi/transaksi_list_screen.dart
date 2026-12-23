@@ -3,6 +3,7 @@ import '../../../models/transaksi.dart';
 import '../../../services/api_service.dart';
 import '../../../widgets/app_widgets.dart';
 import '../../../widgets/transaksi_tile.dart';
+import 'transaksi_form_screen.dart';
 
 class TransaksiListScreen extends StatefulWidget {
   const TransaksiListScreen({super.key});
@@ -19,6 +20,13 @@ class _TransaksiListScreenState extends State<TransaksiListScreen> {
   void initState() {
     super.initState();
     _futureTransaksi = _apiService.getTransaksiList();
+    ApiService.perubahan.addListener(_muatUlang);
+  }
+
+  @override
+  void dispose() {
+    ApiService.perubahan.removeListener(_muatUlang);
+    super.dispose();
   }
 
   Future<void> _muatUlang() async {
@@ -27,10 +35,53 @@ class _TransaksiListScreenState extends State<TransaksiListScreen> {
     });
   }
 
+  void _bukaForm([Transaksi? transaksi]) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TransaksiFormScreen(transaksi: transaksi),
+      ),
+    );
+  }
+
+  Future<void> _hapus(Transaksi t) async {
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus transaksi?'),
+        content: Text(t.keterangan),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true) return;
+    try {
+      await _apiService.hapusTransaksi(t.id);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('SEMUA TRANSAKSI')),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _bukaForm,
+        tooltip: 'Tambah transaksi',
+        child: const Icon(Icons.add),
+      ),
       body: Column(
         children: [
           const StripeBar(height: 8),
@@ -68,7 +119,11 @@ class _TransaksiListScreenState extends State<TransaksiListScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     itemCount: daftar.length,
                     itemBuilder: (context, i) =>
-                        TransaksiTile(transaksi: daftar[i]),
+                        TransaksiTile(
+                      transaksi: daftar[i],
+                      onTap: () => _bukaForm(daftar[i]),
+                      onHapus: () => _hapus(daftar[i]),
+                    ),
                   ),
                 );
               },

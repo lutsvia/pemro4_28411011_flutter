@@ -21,6 +21,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _futureTransaksi = _apiService.getTransaksiList();
+    ApiService.perubahan.addListener(_muatUlang);
+  }
+
+  @override
+  void dispose() {
+    ApiService.perubahan.removeListener(_muatUlang);
+    super.dispose();
   }
 
   Future<void> _muatUlang() async {
